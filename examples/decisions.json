@@ -1,0 +1,25 @@
+{
+  "label": "示例混合场次整理",
+  "events": {
+    "a": {
+      "artist": "示例甲",
+      "date": "2026-10-18",
+      "city": "上海",
+      "venue": "示例体育馆",
+      "session": "晚场",
+      "evidence": "示例用户已核对场次"
+    },
+    "b": {
+      "artist": "示例乙",
+      "date": "2026-10-19",
+      "city": "北京",
+      "evidence": "示例用户已核对场次"
+    }
+  },
+  "assets": [
+    {"path": "20261018_192312.MP4", "event": "a", "kind": "song", "title": "示例曲", "detail": "示例同场参考匹配"},
+    {"path": "20261018_201211.mp4", "event": "a", "kind": "talk", "title": "成员游戏互动", "detail": "示例画面 03–14 秒可见游戏"},
+    {"path": "剪好的成片.mp4", "event": "b", "kind": "edited", "detail": "示例用户确认"},
+    {"path": "CAM104.MP4", "kind": "doubt", "reason": "场次归属待确认", "detail": "缺少可定位的画面和原拍摄时间"}
+  ]
+}
