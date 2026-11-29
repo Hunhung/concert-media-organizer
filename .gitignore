@@ -12,6 +12,7 @@ inventory.json
 plan.json
 *.preview.json
 整理预览.md
+草稿检查缺口.txt
 
 # 编辑器 / 系统
 .codex/

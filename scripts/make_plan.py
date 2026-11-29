@@ -219,10 +219,16 @@ def main():
         report.extend(['', '## 跳过或读取异常', ''])
         report.extend(f'- {row["path"]} — {row["reason"]}' for row in skipped)
     incomplete = [path for path, problems in drafts.get('scope', {}).items() if problems is None]
-    if incomplete or drafts['unreadable']:
+    gaps = [f'未定位或不可读：{path}' for path in incomplete]
+    gaps += [f'未解析：{path}' for path in drafts['unreadable']]
+    if gaps:
+        # 剪映草稿一多，缺口清单会有几百行，正文只留前几条，全量另存一个文件
         report.extend(['', '## 草稿检查缺口', ''])
-        report.extend(f'- 未定位或不可读：{path}' for path in incomplete)
-        report.extend(f'- 未解析：{path}' for path in drafts['unreadable'])
+        report.extend(f'- {line}' for line in gaps[:8])
+        if len(gaps) > 8:
+            report.append(f'- ……其余 {len(gaps) - 8} 项见 `草稿检查缺口.txt`')
+            with (args.output / '草稿检查缺口.txt').open('w', encoding='utf-8') as stream:
+                stream.write('\n'.join(gaps) + '\n')
     if groups:
         report.extend(['', '## 字节重复组', ''])
         report.extend('- ' + ' / '.join(group) for group in groups)
