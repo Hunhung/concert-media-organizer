@@ -150,6 +150,13 @@ class NodeTests(unittest.TestCase):
         self.assertEqual(fn.snapshot(state, 0), {'a.mp4': 'a.mp4'})
 
 
+class ConsoleTests(unittest.TestCase):
+    def test_use_tolerant_console_is_idempotent(self):
+        # 英文 Windows 的控制台编码装不下中文，这一步保证脚本不会直接崩
+        fn.use_tolerant_console()
+        fn.use_tolerant_console()
+
+
 class ChangesTests(unittest.TestCase):
     def test_only_reports_changed_entries(self):
         current = {'a': 'a.mp4', 'b': 'b.mp4'}

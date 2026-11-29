@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import re
+import sys
 from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -15,6 +16,15 @@ from tempfile import NamedTemporaryFile
 def require(condition, message):
     if not condition:
         raise RuntimeError(message)
+
+
+def use_tolerant_console():
+    """控制台编码不支持中文时用替换字符，别让脚本直接抛 UnicodeEncodeError。"""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors='replace')
+        except (AttributeError, ValueError):
+            pass
 
 
 def load(path):
@@ -357,6 +367,7 @@ def run(args):
 
 
 def main():
+    use_tolerant_console()
     parser = argparse.ArgumentParser()
     parser.add_argument('command', choices=('preview', 'apply', 'preview-rollback', 'rollback', 'verify', 'resume', 'observe'))
     parser.add_argument('record', type=Path)

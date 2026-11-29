@@ -7,7 +7,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from file_nodes import load, require, safe_path, snapshot, validate_destination
+from file_nodes import load, require, safe_path, snapshot, use_tolerant_console, validate_destination
 
 
 DOUBTS = {'曲目过短': '过短难辨', '曲目或环节': '曲目或环节', '串烧分界': '串烧分界',
@@ -103,6 +103,7 @@ def inventory_positions(inventory, record):
 
 
 def main():
+    use_tolerant_console()
     parser = argparse.ArgumentParser()
     parser.add_argument('inventory', type=Path)
     parser.add_argument('decisions', type=Path)

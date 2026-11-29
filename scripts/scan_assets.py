@@ -8,7 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import unquote
 
-from file_nodes import identity, load
+from file_nodes import identity, load, use_tolerant_console
 
 VIDEO = {'.mp4', '.mov', '.m4v', '.mkv', '.avi', '.mts', '.m2ts', '.webm'}
 IMAGE = {'.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff', '.heic', '.heif', '.dng', '.cr2', '.cr3', '.arw', '.nef'}
@@ -201,6 +201,7 @@ def scan(args):
 
 
 if __name__ == '__main__':
+    use_tolerant_console()
     parser = argparse.ArgumentParser()
     parser.add_argument('source', type=Path)
     parser.add_argument('output', type=Path)

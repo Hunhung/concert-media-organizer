@@ -18,7 +18,7 @@ jobs:
         run: python -m pip install --disable-pip-version-check -r requirements.txt
 
       - name: 语法检查
-        run: python -m compileall -q scripts
+        run: python -X utf8 -m compileall -q scripts
 
       - name: 单元测试
-        run: python -m unittest discover -s tests -v
+        run: python -X utf8 -m unittest discover -s tests -v
