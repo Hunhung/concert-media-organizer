@@ -1,6 +1,5 @@
 """file_nodes 的纯函数测试：路径安全、Windows 命名、台账节点、身份校验。"""
 
-import hashlib
 import json
 import os
 import subprocess

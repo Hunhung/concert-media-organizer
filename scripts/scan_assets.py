@@ -1,7 +1,6 @@
 import argparse
 import hashlib
 import json
-import os
 import subprocess
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor

@@ -51,8 +51,8 @@ def main():
     print()
     print('下一步（把 <演示目录> 换成你实际用的目录）：')
     print(f'  python -X utf8 -B scripts/scan_assets.py "{output}" "<演示目录>-scan"')
-    print(f'  python -X utf8 -B scripts/make_plan.py "<演示目录>-scan/inventory.json" '
-          f'examples/decisions.json "<演示目录>-preview"')
+    print('  python -X utf8 -B scripts/make_plan.py "<演示目录>-scan/inventory.json" '
+          'examples/decisions.json "<演示目录>-preview"')
     print('然后打开 <演示目录>-preview/整理预览.md 看结果。')
 
 
