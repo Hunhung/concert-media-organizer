@@ -20,8 +20,6 @@ python -X utf8 -B scripts/align_audio.py '分析目录' '参考目录/A01.wav' '
 
 单场顶层填写 `artist`。缺少艺人时，需用艺人命名的原片先列入归属存疑。多场次改用 `events`，每条决定用 `event` 指向其键。归属不明确时省略该键。命名采用已核实的写法。需替换原名时间时填有效的 `timestamp` 和 `timestamp_evidence`。只有日或分钟精度时不填。日期与场次有冲突时先归为存疑，已证明跨午夜等情况时在该条填 `cross_date_evidence`。`camera` 只写已验证机位。`version` 可明确填 `原素材`、`成片` 或 `存疑`，例如用户已确认原片但曲目待核时填 `原素材`。
 
-草稿命中时，预览会给出原位保护与候选目标。告知用户原名、草稿、匹配类型及相对目标。明确获批该路径后，将对应条目设为 `draft_change_approved: true`，并以 `draft_approved_target` 保存实际获批的相对路径。重新生成计划。候选目标与获批路径不一致时，保持原位并再次确认。
-
 ```json
 {
   "label": "首次整理",

@@ -6,7 +6,6 @@ import json
 import os
 import re
 import sys
-from collections import defaultdict
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -220,31 +219,6 @@ def fingerprint(value):
     return hashlib.sha256(data).hexdigest()
 
 
-def draft_check(state, changes, approval_data):
-    # The scanner imports shared file identity helpers from this script.
-    from scan_assets import inspect_drafts
-
-    root = Path(state['root']).resolve()
-    names = defaultdict(list)
-    for change in changes:
-        name = Path(change['from']).name.casefold()
-        names[name].append(change['from'])
-    drafts = inspect_drafts(root, names, *draft_roots(state, approval_data))
-    approvals = approval_data.get('draft_approvals', {})
-    for change in changes:
-        source = change['from']
-        hits = {category: drafts[category].get(source, []) for category in ('exact', 'possible')}
-        if any(hits.values()):
-            expected = {'from': source, 'to': change['to'], **hits}
-            require(approvals.get(change['file']) == expected,
-                    f'草稿命中尚未按本次路径授权：{source} → {change["to"]}，{hits}')
-    return drafts['scope']
-
-
-def draft_roots(*documents):
-    return sorted({path for doc in documents for path in [doc.get('draft_root'), *doc.get('draft_roots', [])] if path})
-
-
 @contextmanager
 def record_lock(record, *, writing):
     if not writing:
@@ -298,18 +272,13 @@ def run(args):
         if command == 'apply' and not changes:
             print('路径已符合计划，本次没有移动，也没有新增节点。')
             return
-        scope = draft_check(state, changes, plan)
         review = {'operation': 'apply', 'record': str(record.resolve()), 'plan': str(plan_path),
                   'input_hash': fingerprint(plan), 'state_hash': fingerprint(state) if exists else None,
-                  'draft_scope': scope, 'files': len(state['files']), 'changes': changes}
+                  'files': len(state['files']), 'changes': changes}
         receipt = plan_path.with_name(plan_path.name + '.preview.json')
         review_or_require(receipt, command == 'preview', review)
         if command == 'apply':
-            roots = draft_roots(state, plan)
-            if roots:
-                state['draft_roots'] = roots
-            stage = {**node(plan['label'], changes), 'preview': fingerprint(review),
-                     'draft_approvals': plan.get('draft_approvals', {}), 'draft_scope': scope}
+            stage = {**node(plan['label'], changes), 'preview': fingerprint(review)}
             commit(record, state, stage)
             verify(load(record))
         return
@@ -326,8 +295,6 @@ def run(args):
         stage = state.get('pending')
         require(stage and stage.get('preview'), '没有可按原预览恢复的待提交批次')
         changes = [change for change in stage['changes'] if safe_path(root, change['from']).exists()]
-        scope = draft_check(state, changes, stage)
-        require(scope == stage.get('draft_scope'), '草稿检查范围变化，请先核对待提交批次')
         commit(record, state, stage)
         verify(load(record))
     else:
@@ -346,14 +313,9 @@ def run(args):
             source, target = (safe_path(root, change[key]) for key in ('from', 'to'))
             validate_destination(source, target, root)
             vacant(root, target)
-        approvals_path = Path(args.draft_approvals).resolve() if args.draft_approvals else None
-        if approvals_path:
-            require(not approvals_path.is_relative_to(root), '草稿授权记录应保存在素材目录外')
-        approval_data = {'draft_approvals': load(approvals_path)} if approvals_path else {}
-        scope = draft_check(state, changes, approval_data)
         review = {'operation': 'rollback', 'record': str(record.resolve()), 'node': index,
-                  'state_hash': fingerprint(state), 'input_hash': fingerprint(approval_data),
-                  'draft_scope': scope, 'changes': changes, 'unavailable': unavailable, 'newer_kept': newer}
+                  'state_hash': fingerprint(state), 'changes': changes,
+                  'unavailable': unavailable, 'newer_kept': newer}
         receipt = record.with_name(f'{record.name}.rollback-{index}.preview.json')
         if command == 'rollback' and not changes:
             print(json.dumps(review, ensure_ascii=False, indent=2))
@@ -361,7 +323,7 @@ def run(args):
         review_or_require(receipt, command == 'preview-rollback', review)
         if command == 'rollback':
             stage = {**node(f'回到节点 {index}「{state["nodes"][index]["label"]}」', changes),
-                     'preview': fingerprint(review), 'draft_scope': scope, **approval_data}
+                     'preview': fingerprint(review)}
             commit(record, state, stage)
             verify(load(record))
 
@@ -372,7 +334,6 @@ def main():
     parser.add_argument('command', choices=('preview', 'apply', 'preview-rollback', 'rollback', 'verify', 'resume', 'observe'))
     parser.add_argument('record', type=Path)
     parser.add_argument('input', nargs='?')
-    parser.add_argument('--draft-approvals')
     args = parser.parse_args()
     try:
         writing = args.command in {'apply', 'rollback', 'resume', 'observe'}

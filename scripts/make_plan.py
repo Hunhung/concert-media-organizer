@@ -121,13 +121,12 @@ def main():
     decisions = {row['path']: row for row in rows}
     require(len(assets) == len(rows) == len(decisions) and set(decisions) == set(assets),
             '请为盘点内每个文件填写一次处理方式')
-    drafts = inventory['drafts']
     skipped = inventory.get('skipped', [])
     unavailable = {row['path'] for row in skipped}
     original_keys = {path: key for key, path in positions.items() if path is not None}
     groups = [sorted(group, key=lambda path: path_key(original_keys[path])) for group in inventory.get('duplicates', [])]
     duplicates = {path: group for group in groups for path in group[1:]}
-    targets, notes, approvals = {}, [], {}
+    targets, notes = {}, []
     # Keep all currently occupied source names reserved throughout the batch.
     occupied = {path.casefold(): path for path in assets}
     pending = {}
@@ -140,7 +139,6 @@ def main():
         require(kind in LABELS and decision.get('detail'), f'缺少处理方式或核对依据：{current}')
         asset = assets[current]
         require(asset['identity'] == identities[original], f'扫描身份与既有节点不一致：{current}')
-        hits = {category: drafts[category].get(current, []) for category in ('exact', 'possible')}
         detail = decision['detail']
         default_version = '成片' if kind == 'edited' else '存疑' if kind in {'doubt', 'keep'} else '原素材'
         version = decision.get('version', default_version)
@@ -165,10 +163,10 @@ def main():
                 kind, detail = 'doubt', f'{detail}；缺少可靠的秒级拍摄时间'
                 decision['reason'] = '时间戳或机位'
         default = destination(original, current, {**decision, 'kind': kind}, artist, folder)
-        pending[original] = (current, default, kind, detail, hits, version, decision)
+        pending[original] = (current, default, kind, detail, version, decision)
     # Reserve unsuffixed candidates so one conflict cannot take a later intended name.
     preferred = {row[1].casefold() for row in pending.values()}
-    for original, (current, default, kind, detail, hits, version, decision) in pending.items():
+    for original, (current, default, kind, detail, version, decision) in pending.items():
         target = default
         try:
             if target != current:
@@ -190,45 +188,25 @@ def main():
                 validate_destination(safe_path(root, current), safe_path(root, target), root)
         except (RuntimeError, OSError) as error:
             target, kind, detail = current, 'keep', f'{detail}；跳过：{error}'
-        if target != current and any(hits.values()):
-            if decision.get('draft_change_approved') is True and decision.get('draft_approved_target') == target:
-                approvals[original] = {'from': current, 'to': target, **hits}
-            else:
-                detail = f'{detail}；草稿命中，待授权候选：{target}'
-                target, kind = current, 'keep'
         occupied[target.casefold()] = target
         targets[original] = target
-        notes.append((current, target, LABELS[kind], version, detail, '、'.join(
-            f'{tag} {name}' for category, tag in [('exact', '同路径'), ('possible', '同名')]
-            for name in hits[category])))
+        notes.append((current, target, LABELS[kind], version, detail))
     args.output.mkdir(parents=True, exist_ok=True)
     require(not (args.output / 'plan.json').exists() and not (args.output / '整理预览.md').exists(),
             '输出目录已有预览，请改用一个新目录')
     plan = {'root': str(root), 'label': requested.get('label', '演唱会素材整理'), 'targets': targets,
-            'source_identities': identities, 'draft_roots': drafts.get('roots', []), 'draft_approvals': approvals}
+            'source_identities': identities}
     with (args.output / 'plan.json').open('x', encoding='utf-8') as stream:
         json.dump(plan, stream, ensure_ascii=False, indent=2)
     counts = Counter(note[2] for note in notes)
     report = ['# 素材整理预览', '', '，'.join(f'{key} {count} 条' for key, count in counts.items()) or '无可处理媒体。', '',
-              f'{drafts["status"]}。读取 {drafts["inspected"]} 份数据，{len(drafts["unreadable"])} 份未解析。', '',
-              '| 原路径 | 目标路径 | 分类 | 版本 | 核对依据 | 草稿 |',
-              '| --- | --- | --- | --- | --- | --- | --- |']
+              '| 原路径 | 目标路径 | 分类 | 版本 | 核对依据 |',
+              '| --- | --- | --- | --- | --- |']
     for cells in sorted(notes, key=lambda row: (path_key(row[1]), path_key(row[0]))):
         report.append('| ' + ' | '.join(cell.replace('|', r'\|').replace('\n', ' ') for cell in cells) + ' |')
     if skipped:
         report.extend(['', '## 跳过或读取异常', ''])
         report.extend(f'- {row["path"]} — {row["reason"]}' for row in skipped)
-    incomplete = [path for path, problems in drafts.get('scope', {}).items() if problems is None]
-    gaps = [f'未定位或不可读：{path}' for path in incomplete]
-    gaps += [f'未解析：{path}' for path in drafts['unreadable']]
-    if gaps:
-        # 剪映草稿一多，缺口清单会有几百行，正文只留前几条，全量另存一个文件
-        report.extend(['', '## 草稿检查缺口', ''])
-        report.extend(f'- {line}' for line in gaps[:8])
-        if len(gaps) > 8:
-            report.append(f'- ……其余 {len(gaps) - 8} 项见 `草稿检查缺口.txt`')
-            with (args.output / '草稿检查缺口.txt').open('w', encoding='utf-8') as stream:
-                stream.write('\n'.join(gaps) + '\n')
     if groups:
         report.extend(['', '## 字节重复组', ''])
         report.extend('- ' + ' / '.join(group) for group in groups)

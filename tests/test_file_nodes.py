@@ -1,6 +1,9 @@
 """file_nodes 的纯函数测试：路径安全、Windows 命名、台账节点、身份校验。"""
 
 import hashlib
+import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -174,6 +177,58 @@ class FingerprintTests(unittest.TestCase):
 
     def test_changes_with_value(self):
         self.assertNotEqual(fn.fingerprint({'a': 1}), fn.fingerprint({'a': 2}))
+
+
+@unittest.skipUnless(os.name == 'nt', '改名与回退只在 Windows 上可用')
+class ApplyRollbackTests(unittest.TestCase):
+    """真正跑一遍命令行：预览 → 执行 → 预览回退 → 回退。"""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        base = Path(self._tmp.name)
+        self.root = (base / '媒体').resolve()
+        self.root.mkdir()
+        self.work = (base / '工作').resolve()
+        self.work.mkdir()
+        (self.root / 'a.mp4').write_bytes(b'AAA')
+        (self.root / 'b.mp4').write_bytes(b'BBB')
+        self.record = self.work / '文件节点.json'
+        identities = {name: fn.identity(self.root / name) for name in ('a.mp4', 'b.mp4')}
+        self.plan_path = self.work / 'plan.json'
+        self.plan_path.write_text(json.dumps({
+            'root': str(self.root), 'label': '单测', 'source_identities': identities,
+            'targets': {'a.mp4': '场次/a.mp4', 'b.mp4': 'b.mp4'},
+        }, ensure_ascii=False), encoding='utf-8')
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def run_cli(self, *args):
+        script = Path(__file__).resolve().parents[1] / 'scripts' / 'file_nodes.py'
+        result = subprocess.run([sys.executable, '-X', 'utf8', '-B', str(script), *args],
+                                capture_output=True, text=True, encoding='utf-8')
+        self.assertEqual(result.returncode, 0, (result.stdout or '') + (result.stderr or ''))
+        return result.stdout
+
+    def test_apply_moves_then_rollback_restores(self):
+        self.run_cli('preview', str(self.record), str(self.plan_path))
+        self.run_cli('apply', str(self.record), str(self.plan_path))
+        self.assertTrue((self.root / '场次' / 'a.mp4').is_file())
+        self.assertFalse((self.root / 'a.mp4').exists())
+
+        self.run_cli('preview-rollback', str(self.record), '0')
+        self.run_cli('rollback', str(self.record), '0')
+        self.assertTrue((self.root / 'a.mp4').is_file())
+        self.assertFalse((self.root / '场次' / 'a.mp4').exists())
+        self.run_cli('verify', str(self.record))
+
+    def test_apply_without_preview_is_refused(self):
+        script = Path(__file__).resolve().parents[1] / 'scripts' / 'file_nodes.py'
+        result = subprocess.run([sys.executable, '-X', 'utf8', '-B', str(script),
+                                 'apply', str(self.record), str(self.plan_path)],
+                                capture_output=True, text=True, encoding='utf-8')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue((self.root / 'a.mp4').is_file())
 
 
 if __name__ == '__main__':

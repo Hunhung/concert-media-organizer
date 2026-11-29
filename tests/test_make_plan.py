@@ -126,8 +126,6 @@ class PlanIntegrationTests(unittest.TestCase):
             'root': str(self.root),
             'assets': [{'path': '20261018_192312.MP4',
                         'identity': {'size': 10, 'mtime_ns': 1, 'sample_sha256': 'x'}}],
-            'drafts': {'status': '无剪映草稿', 'inspected': 0, 'unreadable': [], 'scope': {},
-                       'exact': {}, 'possible': {}, 'roots': []},
             'skipped': [],
         }
         self.decisions = {'label': '测试', 'artist': '示例甲',
