@@ -1,12 +1,63 @@
 # 演唱会素材整理
 
-整理本地演唱会视频和照片。识别可证实的歌曲、串烧、Talk、游戏和舞台环节，把成片和场馆等其他素材归档。每批先预览，再按授权改名和移动。JSON 台账可把现存文件的名称和路径回退到指定节点。
+把一个塞满演唱会素材的文件夹，整理成「一场一目录、一条一歌名」的样子。每一条都能回退。
 
-A local concert media organizer for Codex and other assistants that can read `SKILL.md` and run local tools. File moves and rollback are supported on Windows.
+## 整理前 → 整理后
 
-## 安装与更新
+**整理前**（一堆时间戳文件名，混着两场、成片和随手拍）
 
-在新 Windows 电脑上打开 PowerShell，运行：
+```text
+D:\Concerts\2026-10 上海两场\
+├── VID_20261018_192312.MP4
+├── VID_20261018_195845.MP4
+├── VID_20261019_200133.MP4
+├── 剪好的成片.mp4
+└── IMG_2231.HEIC
+```
+
+**整理后**
+
+```text
+D:\Concerts\2026-10 上海两场\
+├── 示例甲\
+│   └── 2026-10-18_上海_示例体育馆_晚场\
+│       ├── 20261018_192312_示例甲_示例曲.mp4
+│       ├── 20261018_195845_示例甲_Talk_成员游戏互动.mp4
+│       └── 已编辑\
+│           └── 剪好的成片.mp4
+└── 示例乙\
+    └── 2026-10-19_上海_示例体育馆\
+        ├── 20261019_200133_示例乙_示例曲.mp4
+        └── 其他\
+            └── IMG_2231.HEIC
+```
+
+同一场只有一个目录时，不新建「艺人/日期」层，直接原地改名。
+分不清的放 `ai判断存疑/<原因>/`，不硬猜。
+
+## 它做什么
+
+| 能力 | 说明 |
+|---|---|
+| **盘点** | 视频/照片的数量、时长、画幅与旋转、音轨、拍摄日期 |
+| **认场** | 按艺人 / 日期 / 城市 / 场馆 / 场次分目录；混合场次自动拆 |
+| **认内容** | 歌曲、串烧、Talk、成员游戏、VCR、舞台过场 |
+| **认成片** | 已剪过的、截图，单独归 `已编辑/`，保持原名 |
+| **认重复** | 整文件 SHA-256 比对，同一条只留一个代表，其余原位列出 |
+| **认草稿** | 命中剪映草稿的文件先停下问你，不擅自移动 |
+| **改名移动** | 先出预览，你点头才执行 |
+| **回退** | 按节点复原到任意一步，外部删掉的单独登记 |
+
+## 它不做什么
+
+- 不剪片、不转码、不改元数据、不删文件
+- 不去重删除——只报告重复，动手要你另外授权
+- 不擅自联网查歌单；素材始终留在本地
+- 改名、移动、回退目前**只在 Windows 上可用**（盘点跨平台）
+
+## 安装
+
+需要 Git、Python 3.10+。可选 FFmpeg / FFprobe（读视频属性、对齐音频）、Pillow（读照片属性）、NumPy（音频对齐）。
 
 ```powershell
 git clone https://github.com/Hunhung/concert-media-organizer.git "$HOME/.agents/skills/concert-media-organizer"
@@ -14,33 +65,80 @@ Set-Location "$HOME/.agents/skills/concert-media-organizer"
 python -m pip install -r requirements.txt
 ```
 
-需要 Git 和 Python 3.10 或更新版本。把 FFmpeg 和 FFprobe 加入系统 `PATH` 后，可读取完整视频属性和对齐音频。Pillow 用于读取照片属性，NumPy 用于音频对齐。仅需基本盘点和路径整理时，可跳过安装这两项可选 Python 依赖，报告会标明缺失的属性。实际改名、移动和回退的脚本目前需要 Windows。
+可选依赖缺失时不会中断：报告里会标明「这个属性没读到」。
 
-以上安装位置适用于支持用户级本地技能目录的 Codex。已有同名技能时，先确认它的位置，选定一份作为正在使用的版本。若技能未显示，可重新启动 Codex。 [Codex 技能目录说明](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+## 装完怎么验证
 
-以后更新已克隆的版本：
+在一个空目录上跑一次盘点，能看到「0 个视频、0 张图片」就说明脚本能跑：
 
 ```powershell
-git -C "$HOME/.agents/skills/concert-media-organizer" pull --ff-only
+New-Item -ItemType Directory "$env:TEMP\cmo-demo" -Force | Out-Null
+python -X utf8 -B scripts/scan_assets.py "$env:TEMP\cmo-demo" "$env:TEMP\cmo-demo-scan"
 ```
 
-其他支持本地文件和脚本的 AI 助手，可以克隆到任意本地目录，让它先读取该目录下的 [SKILL.md](SKILL.md)，再提供素材目录及执行范围。
+技能列表里看不到它，就重启一次 Codex。目录规范见 [Codex 技能目录说明](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)。
 
-## 使用
+## 用法
 
-在 Codex 中输入：
+在 Codex 里说：
 
 ```text
-用 $concert-media-organizer 整理“D:\Concerts\示例演出”。
+用 $concert-media-organizer 整理"D:\Concerts\示例演出"。
 先给我看预览。已有成片保持原名，命中剪映草稿时告诉我。
 ```
 
-预览会列出原路径、目标路径、分类和依据。确认后可以执行。后续如需回退，提供原台账路径和想恢复的节点编号。看不清具体游戏或 Talk 主题时，使用素材能够证实的简短标签。仍会影响归档的疑点集中复核。
+流程是四步，你只需要在第二步点头：
 
-想手动跑脚本可参考 [执行和回退命令](references/operations.md)。 [决定表示例](examples/decisions.json) 使用虚构艺人、日期和文件名，演示混合场次、Talk、成片和归属存疑。
+| 步 | 发生什么 | 产出 |
+|---|---|---|
+| ① 盘点 | 扫描、读时间、查草稿、找重复 | `inventory.json` |
+| ② 决定 | 逐条填「这是什么」 | `decisions.json` |
+| ③ 预览 | 出计划，逐条列原路径、目标、依据 | `整理预览.md`、`plan.json` |
+| ④ 执行 | 改名 + 移动，记一笔账 | `文件节点.json` |
 
-## 换设备继续使用
+想自己跑脚本，见 [执行和回退命令](references/operations.md)；决定表的写法见 [识别和决定表](references/workflow.md)；[示例决定表](examples/decisions.json) 用的是虚构艺人。
 
-克隆和安装后即可整理新素材。要接着整理旧场次或回退，还需要单独带上原来的媒体和 `文件节点.json`。台账记录了媒体根目录。盘符或目录变动时，先让助手对账核验，并在工作区保留台账原件和迁移副本。核验通过后再使用迁移副本。
+## 回退
 
-把媒体、剪映草稿、分析副本及场次台账留在仓库之外。这些内容可能含完整本地路径。仓库许可见 [LICENSE](LICENSE)。
+```text
+把"D:\Concerts\示例演出"退回第 0 个节点，先给我看会动哪些文件。
+```
+
+编号 0 是最初盘点。回退只改回文件名和位置；内容被外部删掉的，得从你自己的备份恢复。
+
+## 常见问题
+
+**盘点很慢？** 默认只扫第一层；全目录要加 `--recursive`。首次扫描会读每个文件的元数据。
+
+**时间对不上？** Windows 属性给的是 UTC，脚本按场地时区换算。跨午夜的场次按实际录制日期写前缀，目录日期按演出归属。
+
+**它把我的成片改名了？** 不该发生——成片归 `已编辑/` 并保持原名。如果发生了，回退到上一个节点，把情况发我。
+
+**重复文件为什么没删？** 按设计只报告不删。删之前请你单独授权。
+
+## 换设备继续整理
+
+克隆装好就能整理新素材。要**接着整理旧场次或回退**，还得带上原来的媒体和 `文件节点.json`——台账里记着媒体根目录。
+
+盘符或目录变了，先让助手对账核验，工作区里留一份台账原件和一份迁移副本，核验通过再用迁移副本。
+
+## 自己改代码
+
+```powershell
+python -m unittest discover -s tests
+```
+
+测试覆盖路径安全、Windows 命名限制、台账节点链、命名与场次规则、预览生成。
+改了脚本先跑这个；推送后 CI 也会再跑一遍。
+
+## 隐私
+
+媒体、剪映草稿、分析副本、场次台账都**留在仓库之外**——它们含完整本地路径。仓库里只有代码和虚构示例。
+
+## 更新日志
+
+见 [CHANGELOG.md](CHANGELOG.md)。当前版本见 [VERSION](VERSION)。
+
+## 许可
+
+MIT，见 [LICENSE](LICENSE)。

@@ -1,16 +1,26 @@
+# Python
 __pycache__/
 *.py[cod]
 .venv/
 .env
 .env.*
+
+# 本地运行产物：台账、计划、扫描清单（按约定都应放在媒体目录之外）
+# 不再用 *.json 一刀切——那会把以后新增的示例、夹具、配置静默忽略掉
+文件节点.json
+inventory.json
+plan.json
+*.preview.json
+整理预览.md
+
+# 编辑器 / 系统
 .codex/
-work/
-workspaces/
-*.json
-*.jsonl
-!examples/decisions.json
+.DS_Store
+Thumbs.db
 *.lock
 *.tmp
+
+# 媒体与压缩包：仓库只放代码和文档
 *.mp4
 *.mov
 *.mkv
@@ -35,3 +45,6 @@ workspaces/
 *.arw
 *.nef
 *.zip
+
+# 示例必须能提交（放在最后，覆盖上面的规则）
+!examples/*.json
